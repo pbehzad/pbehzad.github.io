@@ -34,6 +34,21 @@
     white-space: pre-line;
   }
 
+  .ui-page--not-found .ui-label {
+    color: var(--color-fg);
+  }
+
+  .ui-page__return {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    min-block-size: var(--hit-target);
+    font-family: var(--font-ui-sans);
+    font-size: var(--text-nav);
+    font-weight: var(--weight-medium);
+    text-decoration-color: currentColor;
+  }
+
   /* Tagline and specializations keep their stored case, like every piece of
      content on the site. */
   .ui-page__note,
