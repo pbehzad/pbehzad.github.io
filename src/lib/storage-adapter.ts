@@ -1,5 +1,6 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import { revalidatePath } from 'next/cache';
 import * as github from './github-storage';
 
 export interface StorageFile {
@@ -126,8 +127,43 @@ const githubAdapter: StorageAdapter = {
   },
 };
 
+/**
+ * Public pages are pre-rendered and cached (each public route sets
+ * `dynamic = 'force-static'` and an hourly `revalidate`). Every content write
+ * marks all of them stale, so the next visit renders them from the new
+ * content: saving in the admin is enough to publish a change. The hourly
+ * revalidation covers edits made directly in the content repository.
+ */
+function refreshPublicPages() {
+  revalidatePath('/', 'layout');
+}
+
+function withPublicRefresh(adapter: StorageAdapter): StorageAdapter {
+  return {
+    readFile: adapter.readFile,
+    listDirectory: adapter.listDirectory,
+    async writeFile(filePath, content, sha) {
+      const result = await adapter.writeFile(filePath, content, sha);
+      refreshPublicPages();
+      return result;
+    },
+    async writeBinaryFile(filePath, content, sha) {
+      const result = await adapter.writeBinaryFile(filePath, content, sha);
+      refreshPublicPages();
+      return result;
+    },
+    async deleteFile(filePath, sha) {
+      await adapter.deleteFile(filePath, sha);
+      refreshPublicPages();
+    },
+  };
+}
+
+const refreshingGithubAdapter = withPublicRefresh(githubAdapter);
+const refreshingLocalAdapter = withPublicRefresh(localAdapter);
+
 export function getStorageAdapter(): StorageAdapter {
   const storage = process.env.CONTENT_STORAGE || 'local';
-  if (storage === 'github') return githubAdapter;
-  return localAdapter;
+  if (storage === 'github') return refreshingGithubAdapter;
+  return refreshingLocalAdapter;
 }

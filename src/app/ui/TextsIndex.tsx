@@ -4,7 +4,6 @@ import type { IndexItem } from './IndexView';
 
 type TextsIndexProps = {
   texts: readonly Text[];
-  hasError: boolean;
 };
 
 function toIndexItem(text: Text): IndexItem {
@@ -23,14 +22,13 @@ function toIndexItem(text: Text): IndexItem {
 }
 
 /** Texts adapter: published texts, newest first, as index items. */
-export function TextsIndex({ texts, hasError }: TextsIndexProps) {
+export function TextsIndex({ texts }: TextsIndexProps) {
   const ordered = [...texts].sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
 
   return (
     <IndexView
       label="texts"
       groups={[{ key: 'texts', items: ordered.map(toIndexItem) }]}
-      errorMessage={hasError ? 'Texts could not be loaded.' : undefined}
       emptyMessage="No texts are published yet."
     />
   );

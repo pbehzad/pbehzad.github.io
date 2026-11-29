@@ -2,8 +2,7 @@ import type { ContactInfo } from '@/data/types';
 import { StatusMessage } from './StatusMessage';
 
 type ContactViewProps = {
-  contact: ContactInfo | null;
-  hasError: boolean;
+  contact: ContactInfo;
 };
 
 type Channel = {
@@ -49,9 +48,9 @@ function toChannels(contact: ContactInfo): Channel[] {
  * the link, so the accessible name is "email <address>" and the row keeps one
  * focus ring.
  */
-export function ContactView({ contact, hasError }: ContactViewProps) {
-  const channels = contact ? toChannels(contact) : [];
-  const availability = contact?.availability_status?.trim();
+export function ContactView({ contact }: ContactViewProps) {
+  const channels = toChannels(contact);
+  const availability = contact.availability_status?.trim();
 
   return (
     <section className="ui-page" aria-labelledby="page-title">
@@ -60,9 +59,7 @@ export function ContactView({ contact, hasError }: ContactViewProps) {
           contact
         </h1>
         <div className="ui-page__body">
-          {hasError ? (
-            <StatusMessage kind="error">Contact details could not be loaded.</StatusMessage>
-          ) : channels.length === 0 ? (
+          {channels.length === 0 ? (
             <StatusMessage kind="empty">No contact details are published yet.</StatusMessage>
           ) : (
             <ul className="ui-channels">
@@ -83,7 +80,7 @@ export function ContactView({ contact, hasError }: ContactViewProps) {
             </ul>
           )}
 
-          {!hasError && availability && <p className="ui-page__note">{availability}</p>}
+          {availability && <p className="ui-page__note">{availability}</p>}
         </div>
       </div>
     </section>

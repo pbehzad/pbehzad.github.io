@@ -4,7 +4,6 @@ import type { IndexItem } from './IndexView';
 
 type WorksIndexProps = {
   compositions: readonly Composition[];
-  hasError: boolean;
 };
 
 // `year` holds a full date such as 2025-06-01; the index shows the year only.
@@ -25,12 +24,11 @@ function toIndexItem(composition: Composition): IndexItem {
 }
 
 /** Works adapter: published compositions, newest first, as index items. */
-export function WorksIndex({ compositions, hasError }: WorksIndexProps) {
+export function WorksIndex({ compositions }: WorksIndexProps) {
   return (
     <IndexView
       label="works"
       groups={[{ key: 'works', items: compositions.map(toIndexItem) }]}
-      errorMessage={hasError ? 'Works could not be loaded.' : undefined}
       emptyMessage="No works are published yet."
     />
   );

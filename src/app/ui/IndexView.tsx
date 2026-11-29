@@ -21,8 +21,6 @@ export type IndexGroup = {
 type IndexViewProps = {
   label: string;
   groups: readonly IndexGroup[];
-  /** Shown instead of the list when the content could not be loaded. */
-  errorMessage?: string;
   emptyMessage: string;
 };
 
@@ -67,7 +65,7 @@ export function IndexRow({ item }: { item: IndexItem }) {
  * directly on the background. No cards, rules, or highlights; the section
  * adapters (Works, Events, Texts) only map content to items and groups.
  */
-export function IndexView({ label, groups, errorMessage, emptyMessage }: IndexViewProps) {
+export function IndexView({ label, groups, emptyMessage }: IndexViewProps) {
   const total = groups.reduce((count, group) => count + group.items.length, 0);
 
   return (
@@ -77,9 +75,7 @@ export function IndexView({ label, groups, errorMessage, emptyMessage }: IndexVi
           {label}
         </h1>
         <div className="ui-index__body">
-          {errorMessage ? (
-            <StatusMessage kind="error">{errorMessage}</StatusMessage>
-          ) : total === 0 ? (
+          {total === 0 ? (
             <StatusMessage kind="empty">{emptyMessage}</StatusMessage>
           ) : (
             groups.map((group) => (

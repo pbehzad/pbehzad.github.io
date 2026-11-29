@@ -10,6 +10,7 @@ import "./ui/index.css";
 import "./ui/page.css";
 import "./ui/article.css";
 import "./ui/metal.css";
+import { SITE_URL } from "./seo/site";
 import { MetalBackground } from "./ui/MetalBackground";
 
 // Public typefaces, downloaded and self-hosted by next/font at build time.
@@ -68,9 +69,12 @@ const FONT_VARIABLES = [plexSerif, plexSerifBold, plexSerifItalic, plexSans, ple
   .map((font) => font.variable)
   .join(" ");
 
+// No `alternates` here: a canonical URL set in the layout would be inherited
+// by every page that does not set its own. Each public route sets its own.
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Parham Behzad",
-  description: "Parham Behzad is a composer exploring emergent musical systems, ecological sound practices, and participatory performanc",
+  description: "Parham Behzad is a composer exploring emergent musical systems, ecological sound practices, and participatory performance.",
   // Icons come from the file conventions in this folder: icon.svg (the menu
   // control's glass droplet), and favicon.ico and apple-icon.png rendered
   // from it.

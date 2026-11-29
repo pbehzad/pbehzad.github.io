@@ -2,7 +2,7 @@
 
 Status: ready for implementation
 
-Last updated: 2026-11-15
+Last updated: 2026-11-16
 
 Scope: public portfolio UI; existing content and admin infrastructure remain in place
 
@@ -167,6 +167,8 @@ R0 Baseline
                           └── R8 Browser, accessibility, and performance QA
                                 └── R9 Rollout
 ```
+
+I1, search indexing and publishing freshness, is outside this sequence and depends on no R package.
 
 R3–R6 may run in parallel only after R2's public API and styling contract are stable. Each parallel package should own separate view files; shared shell and token files remain with the integration owner.
 
@@ -545,6 +547,57 @@ Suggested owner: integration/release agent
 - [ ] Safari and flat fallbacks are production-verified.
 - [ ] Legacy public runtime has been removed or intentionally isolated.
 - [ ] Documentation describes the repository as it exists after rollout.
+
+## I1 — Search indexing and publishing freshness
+
+Depends on: none; runs beside the R sequence
+
+Approved by the site owner on 2026-11-16. It deliberately changes preserved infrastructure (the content service, the storage adapter, the events admin API, and the response headers), for this purpose only. Content models and storage are unchanged.
+
+Diagnosis, 2026-11-16, fetching production with a Googlebot user agent: all 45 sitemap URLs returned 200 with their content in the server HTML, in about 0.5 s, so Google could fetch every page. New pages and edits took months to appear in Google because of four problems:
+
+- Every `lastmod` in the sitemap was the moment the sitemap was read, so Google ignored the dates.
+- Every public page was rendered per request from the GitHub contents API (`cache: 'no-store'`). A failed read turned events and texts into 404s, works into 500s, and the sitemap into its 6 static URLs.
+- There were no canonical URLs and no structured data.
+- The events admin did not check slugs, so two events share `klavierduo-esther-rop-n-ernst-surberg`, and the second one has no page of its own.
+
+### Tasks
+
+- [x] Pre-render every public route (home, About, Contact, the three indexes, the three detail routes, and `sitemap.xml`) with `dynamic = 'force-static'` and `revalidate = 3600`, and pre-build the detail routes with `generateStaticParams`. A slug added after a build renders on its first visit. Evidence: the build's route table lists every public route as `○` or `●` with `1h` revalidation, both with local content and against the mocked GitHub API. On the mock, 15 page loads made 4 storage reads, all from the two never-before-seen 404 slugs.
+- [x] Refresh on save: every storage write calls `revalidatePath('/', 'layout')` (in `src/lib/storage-adapter.ts`), so every admin save publishes immediately. Evidence:
+  - An event title change through `PUT /api/admin/events` showed on the first visit to its detail page, on the events index, and in the sitemap's `lastmod`.
+  - An unknown slug served a 404 twice; after `POST` created it, the same URL served 200.
+- [x] A failed content read throws instead of rendering an empty list, an error state, or a 404 (`requireContent` in `src/services/contentService.ts`). The by-slug lookups now pass load errors on. The error states in `IndexView`, `WorksIndex`, `EventsIndex`, `TextsIndex`, and `ContactView` could no longer be reached and are removed. Evidence, with the mock returning 503 for every call right after a save:
+  - Every public route answered 500, and so did a slug never rendered before.
+  - After the outage, the pages answered 200 with current content, and the unknown slug answered 404.
+  - Before this package, the same failure served 404 for events and texts.
+- [x] Sitemap `lastModified` comes from content `updated_at`: each item's own date for its detail page, the newest published item's date for each index, the events for home, and the profile and contact dates for About and Contact. A slug is listed once. Evidence: two reads of the sitemap were identical, and every date matched the stored `updated_at`.
+- [x] Canonical URLs and structured data. `metadataBase` is in the root layout, and each public route sets its own `alternates.canonical`; the layout sets none, so no page inherits another page's canonical URL. JSON-LD comes from `src/app/seo/structuredData.ts`:
+  - `WebSite` on home;
+  - `Person` on About;
+  - `MusicComposition`, `MusicEvent` (name, start date, venue, and locality), and `Article` or `ScholarlyArticle` on the detail routes.
+
+  Evidence: every type parsed as JSON, with the expected canonical URL on each route type. The root description's truncated last word ("performanc") is fixed.
+- [x] Event slugs are unique. `POST` rejects a used slug or id with 409, and `PUT` rejects a change to a slug another event uses. An unchanged slug still saves, so the existing duplicate stays editable. Evidence: 409 for both; 200 for an unchanged slug; 401 without a session.
+- [x] Public pages leave the site-wide `no-store` header rule, which now covers only `/admin` and `/api`. `/api/media` keeps `private, no-store`. Evidence: the public pages send `s-maxage=3600, stale-while-revalidate=31532400`, and the admin and API routes send the same `no-store` headers as before.
+- [x] Nothing visible changes. Evidence: the base commit `a22ed970` and the result rendered byte-identical `<main>` markup on all 20 routes of the local content set, including a 404.
+- [ ] Production: the Vercel environments that build (Production, and Preview if previews should build) expose `CONTENT_STORAGE`, `CONTENT_GITHUB_OWNER`, `CONTENT_GITHUB_REPO`, and the token at build time. Builds now read content and fail without it, rather than deploying an empty site.
+- [ ] Production: after deploying, public routes report `x-vercel-cache: HIT`, `STALE`, or `PRERENDER`, an admin save appears on the next visit, and two reads of `sitemap.xml` are identical.
+- [ ] Owner: in `events.json` in the content repository, give the second `klavierduo-esther-rop-n-ernst-surberg` event its own `id` and `slug`. The admin cannot do this: both entries share an id, so the admin always edits the first, and deleting by id would remove both.
+- [ ] Owner: in Search Console, resubmit `sitemap.xml`, then use URL Inspection → Request indexing for new or changed pages.
+
+### Exit gate
+
+- [ ] Production verification above passes.
+- [ ] Search Console reports the resubmitted sitemap as read, with all its URLs discovered.
+
+### I1 handoff notes
+
+- Test method (2026-11-16): production builds served by `next start`, with local content and with a mock of the GitHub contents API. The mock is a Node `--require` preload that served, wrote, and failed on demand against a scratch copy of `content-data/`. Next.js's fetch patching and caching ran unmodified. Real GitHub storage could not be used: the `GITHUB_TOKEN` in `.env.local` is rejected (401), and a build against it fails at once, which is the intended behaviour.
+- Mechanism: Next.js 15.5 `force-static` keeps a page static even though its reads use `cache: 'no-store'` (`markCurrentScopeAsDynamic` returns early). It leaves `fetchCache` alone, so every regeneration reads fresh content, and admin reads stay uncached. See `create-component-tree.js` and `patch-fetch.js` in `node_modules/next/dist/server`.
+- After a save, Next.js 15.5 expires the cached pages, and the next visit renders while the visitor waits. If storage fails at that moment, the visit gets a 500 until storage recovers (tested), never a cached 404 or empty page. The hourly background refresh keeps the last good page when it fails; that is documented ISR behaviour, not tested here. Next.js 15.5 has no stale-while-revalidate variant of on-demand revalidation (`unstable_expirePath` uses the same mechanism).
+- Not done, by scope: Open Graph tags, `sameAs` links on `Person`, `noindex` for `/design-lab/metal`, cacheable media (`/api/media` still streams every request from GitHub), and the choice of content management system. The apex domain's redirect to `www` is a 307; make it permanent in the Vercel domain settings.
+- Next safe step: deploy, then work through the production and owner items above.
 
 ## Definition of done for every work package
 

@@ -3,6 +3,13 @@ import { getAllEventsRaw, writeJsonContent } from '@/services/contentService';
 import { eventsArraySchema } from '@/data/schemas';
 import type { Event } from '@/data/types';
 
+function toSlug(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+}
+
 export async function GET() {
   const { data, error } = await getAllEventsRaw();
   if (error) return NextResponse.json({ error }, { status: 500 });
@@ -15,10 +22,12 @@ export async function POST(request: NextRequest) {
     const { data: existing } = await getAllEventsRaw();
 
     const now = new Date().toISOString();
-    const slug = (body.slug || body.title)
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '');
+    const slug = toSlug(body.slug || body.title);
+    if (!slug) return NextResponse.json({ error: 'A valid slug is required' }, { status: 400 });
+    // The slug is also the id and the public URL, so it must be unused.
+    if (existing.some((item) => item.id === slug || item.slug === slug)) {
+      return NextResponse.json({ error: 'This slug already exists' }, { status: 409 });
+    }
 
     const newItem: Event = {
       ...body,
@@ -53,6 +62,16 @@ export async function PUT(request: NextRequest) {
     const index = existing.findIndex(e => e.id === body.id);
     if (index === -1) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+
+    // Checked only when the slug changes, so an event saved before slugs had
+    // to be unique can still be edited.
+    if (typeof body.slug === 'string' && body.slug !== existing[index].slug) {
+      body.slug = toSlug(body.slug);
+      if (!body.slug) return NextResponse.json({ error: 'A valid slug is required' }, { status: 400 });
+      if (existing.some((item, itemIndex) => itemIndex !== index && item.slug === body.slug)) {
+        return NextResponse.json({ error: 'This slug already exists' }, { status: 409 });
+      }
     }
 
     existing[index] = {

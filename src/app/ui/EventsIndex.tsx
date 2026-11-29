@@ -5,14 +5,13 @@ import { splitEventsByDate, toEventItem } from './eventSchedule';
 
 type EventsIndexProps = {
   events: readonly Event[];
-  hasError: boolean;
 };
 
 /**
  * Events adapter: published events split into upcoming (soonest first) and
  * past (most recent first). The split is a heading, not a container.
  */
-export function EventsIndex({ events, hasError }: EventsIndexProps) {
+export function EventsIndex({ events }: EventsIndexProps) {
   const { upcoming, past } = splitEventsByDate(events);
 
   const groups: IndexGroup[] = [];
@@ -27,7 +26,6 @@ export function EventsIndex({ events, hasError }: EventsIndexProps) {
     <IndexView
       label="events"
       groups={groups}
-      errorMessage={hasError ? 'Events could not be loaded.' : undefined}
       emptyMessage="No events are published yet."
     />
   );

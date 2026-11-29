@@ -21,6 +21,33 @@ import {
 import { z } from 'zod';
 
 /**
+ * The data of a content response, or a thrown error when it failed to load.
+ * Public pages are pre-rendered and cached, so a failed read must throw
+ * rather than render an empty list or a 404 that would then be cached and
+ * served to visitors and search engines. When a read fails, a background
+ * (hourly) refresh keeps the last good page, a page that must render afresh
+ * (after a save, or a new slug) answers with a temporary server error, and a
+ * build fails instead of deploying an empty site.
+ */
+export function requireContent<T>({ data, error }: ContentResponse<T>): T {
+  if (error) throw new Error(error);
+  return data;
+}
+
+/**
+ * Items with unique slugs, first one kept. Lookups by slug return the first
+ * match, so a later item with the same slug has no page of its own.
+ */
+export function uniqueBySlug<T extends { slug: string }>(items: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (seen.has(item.slug)) return false;
+    seen.add(item.slug);
+    return true;
+  });
+}
+
+/**
  * Generic function to load and validate JSON content from storage adapter
  */
 async function loadJsonContent<T>(filename: string, schema: z.ZodSchema<T>): Promise<T> {
@@ -77,17 +104,12 @@ export async function getAllCompositions(): Promise<ContentResponse<Composition[
   }
 }
 
+// The by-slug lookups pass a failed load on as `error`, so a caller can tell
+// "content unavailable" from "no such slug".
 export async function getCompositionBySlug(slug: string): Promise<ContentResponse<Composition | null>> {
-  try {
-    const { data: compositions } = await getAllCompositions();
-    const composition = compositions.find(c => c.slug === slug);
-    return { data: composition || null };
-  } catch (error) {
-    return {
-      data: null,
-      error: error instanceof Error ? error.message : 'Unknown error'
-    };
-  }
+  const { data: compositions, error } = await getAllCompositions();
+  if (error) return { data: null, error };
+  return { data: compositions.find(c => c.slug === slug) ?? null };
 }
 
 export async function getFeaturedCompositions(limit?: number): Promise<ContentResponse<Composition[]>> {
@@ -136,16 +158,9 @@ export async function getAllTexts(): Promise<ContentResponse<Text[]>> {
 }
 
 export async function getTextBySlug(slug: string): Promise<ContentResponse<Text | null>> {
-  try {
-    const { data: texts } = await getAllTexts();
-    const text = texts.find(t => t.slug === slug);
-    return { data: text || null };
-  } catch (error) {
-    return {
-      data: null,
-      error: error instanceof Error ? error.message : 'Unknown error'
-    };
-  }
+  const { data: texts, error } = await getAllTexts();
+  if (error) return { data: null, error };
+  return { data: texts.find(t => t.slug === slug) ?? null };
 }
 
 /**
@@ -240,16 +255,9 @@ export async function getAllEvents(): Promise<ContentResponse<Event[]>> {
 }
 
 export async function getEventBySlug(slug: string): Promise<ContentResponse<Event | null>> {
-  try {
-    const { data: events } = await getAllEvents();
-    const event = events.find(e => e.slug === slug);
-    return { data: event || null };
-  } catch (error) {
-    return {
-      data: null,
-      error: error instanceof Error ? error.message : 'Unknown error'
-    };
-  }
+  const { data: events, error } = await getAllEvents();
+  if (error) return { data: null, error };
+  return { data: events.find(e => e.slug === slug) ?? null };
 }
 
 export async function getAllEventsRaw(): Promise<ContentResponse<Event[]>> {

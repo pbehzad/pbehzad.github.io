@@ -1,34 +1,29 @@
 import type { Metadata } from 'next';
-import type { ContactInfo } from '@/data/types';
 import { getContactInfo, getProfile } from '@/services/contentService';
 import { SiteShell } from '../ui/SiteShell';
 import { ContactView } from '../ui/ContactView';
 
+// Pre-rendered; refreshed by every content save and at least hourly.
+export const dynamic = 'force-static';
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: 'Contact — Parham Behzad',
   description: 'Get in touch with composer Parham Behzad.',
+  alternates: { canonical: '/contact' },
 };
 
-// `getContactInfo` throws when contact.json is missing or fails validation.
-// The page still has the profile, so it renders the shell and says so.
-async function readContact(): Promise<{ contact: ContactInfo | null; hasError: boolean }> {
-  try {
-    const { data, error } = await getContactInfo();
-    return { contact: data, hasError: Boolean(error) };
-  } catch {
-    return { contact: null, hasError: true };
-  }
-}
-
 export default async function ContactPage() {
-  const [{ data: profile }, { contact, hasError }] = await Promise.all([
+  // Both throw when their file is missing or invalid; a failed read must not
+  // be cached as an empty page (see `requireContent`).
+  const [{ data: profile }, { data: contact }] = await Promise.all([
     getProfile(),
-    readContact(),
+    getContactInfo(),
   ]);
 
   return (
     <SiteShell brandName={profile.name}>
-      <ContactView contact={contact} hasError={hasError} />
+      <ContactView contact={contact} />
     </SiteShell>
   );
 }

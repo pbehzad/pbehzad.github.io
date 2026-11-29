@@ -275,6 +275,17 @@ All content is validated with Zod schemas on load. If you see errors in the cons
 4. **Dates** are in ISO format: `"2025-01-01T00:00:00Z"`
 5. **Enums** match allowed values (status, type, category)
 
+## How changes reach the public site
+
+Public pages are pre-rendered and served from the CDN.
+
+- Saving in the admin publishes at once: every content write refreshes all public pages.
+- Edits made directly in the content repository appear within an hour.
+- A failed content read never turns a page into an empty list or a 404, and a build that cannot read content fails instead of deploying an empty site.
+- The sitemap gives each page's `updated_at` as its last change, so search engines recrawl what changed. The admin sets `updated_at` on every save; set it yourself when editing files by hand.
+- Slugs must be unique within a section. The events admin rejects a slug that is already in use.
+- After publishing a new page, request indexing for its URL in Google Search Console (URL Inspection → Request indexing).
+
 ## Git Workflow
 
 1. Edit content files

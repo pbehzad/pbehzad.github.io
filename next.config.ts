@@ -5,6 +5,12 @@ import type { NextConfig } from "next";
 // otherwise make Next.js infer the wrong root for Turbopack and tracing.
 const projectRoot = path.resolve(__dirname);
 
+const NO_STORE_HEADERS = [
+  { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, proxy-revalidate' },
+  { key: 'Pragma', value: 'no-cache' },
+  { key: 'Expires', value: '0' },
+];
+
 const nextConfig: NextConfig = {
   turbopack: {
     root: projectRoot,
@@ -20,15 +26,12 @@ const nextConfig: NextConfig = {
     // 75 is the default; 65 is the home portrait's (see HomePortrait).
     qualities: [65, 75],
   },
+  // Admin pages and API responses are never cached. Public pages are
+  // pre-rendered and keep Next.js's own cache headers, so the CDN can serve
+  // them; a content save refreshes them (see src/lib/storage-adapter.ts).
   headers: async () => [
-    {
-      source: '/(.*)',
-      headers: [
-        { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, proxy-revalidate' },
-        { key: 'Pragma', value: 'no-cache' },
-        { key: 'Expires', value: '0' },
-      ],
-    },
+    { source: '/admin/:path*', headers: NO_STORE_HEADERS },
+    { source: '/api/:path*', headers: NO_STORE_HEADERS },
     {
       source: '/api/media/:path*',
       headers: [

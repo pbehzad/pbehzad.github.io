@@ -1,13 +1,31 @@
 import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getProfile, getTextBySlug } from '@/services/contentService';
+import {
+  getAllTexts,
+  getProfile,
+  getTextBySlug,
+  requireContent,
+  uniqueBySlug,
+} from '@/services/contentService';
 import { getTextHtml } from '@/lib/text-content-manager';
+import { JsonLd } from '@/app/seo/JsonLd';
+import { textStructuredData } from '@/app/seo/structuredData';
 import { SiteShell } from '@/app/ui/SiteShell';
 import { TextArticle } from '@/app/ui/TextArticle';
 import { formattedTextToPlain } from '@/app/ui/inlineFormatting';
 
-const getText = cache(async (slug: string) => (await getTextBySlug(slug)).data);
+// Pre-rendered; refreshed by every content save and at least hourly. A slug
+// added after the build renders on its first visit.
+export const dynamic = 'force-static';
+export const revalidate = 3600;
+
+const getText = cache(async (slug: string) => requireContent(await getTextBySlug(slug)));
+
+export async function generateStaticParams() {
+  const texts = requireContent(await getAllTexts());
+  return uniqueBySlug(texts).map(({ slug }) => ({ slug }));
+}
 
 export async function generateMetadata({
   params,
@@ -23,6 +41,7 @@ export async function generateMetadata({
       formattedTextToPlain(text.description) ??
       text.abstract ??
       `${text.title} (${text.year}) — ${text.type}`,
+    alternates: { canonical: `/texts/${text.slug}` },
   };
 }
 
@@ -41,8 +60,11 @@ export default async function TextPage({
   const contentHtml = text.content_file ? await getTextHtml(text.content_file) : null;
 
   return (
-    <SiteShell brandName={profile.name}>
-      <TextArticle text={text} contentHtml={contentHtml} />
-    </SiteShell>
+    <>
+      <JsonLd data={textStructuredData(text, profile.name)} />
+      <SiteShell brandName={profile.name}>
+        <TextArticle text={text} contentHtml={contentHtml} />
+      </SiteShell>
+    </>
   );
 }
