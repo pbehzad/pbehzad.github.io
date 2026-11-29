@@ -4,11 +4,14 @@
  * without WebGL, in forced colours, and before the first frame.
  */
 
-/* How strongly the field shows through: the canvas over the flat page
+/* How strongly the field shows: 1 is the field as rendered, 0 the flat page
    colour. At full strength its brightest highlights left body text at
    2.4:1 where they crossed it; at half strength body text stays above about
    6.5:1 against the brightest highlight measured, and the field still reads
-   as metal. */
+   as metal. MetalBackground reads this and the renderer draws the fade into
+   the pixels (a veil of --color-bg), so it is the same in every engine. It
+   is not CSS opacity on the canvas: that left the fade to each browser's
+   compositor, and the owner saw the field unfaded on a phone. */
 :root {
   --metal-opacity: 0.5;
 }
@@ -29,7 +32,6 @@
     display: block;
     inline-size: 100%;
     block-size: 100%;
-    opacity: var(--metal-opacity);
     visibility: hidden;
   }
 

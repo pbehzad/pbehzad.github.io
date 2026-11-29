@@ -13,6 +13,17 @@ void main() {
 }
 `;
 
+// The veil: one flat colour drawn over the field with alpha blending, which
+// fades it towards the page colour in the pixels themselves. CSS opacity on
+// the canvas would leave the fade to each browser's compositor.
+const VEIL_FRAGMENT_SHADER = /* glsl */ `
+precision mediump float;
+uniform vec4 uVeil;
+void main() {
+  gl_FragColor = uVeil;
+}
+`;
+
 const UNIFORMS = [
   'uResolution',
   'uTime',
@@ -41,6 +52,8 @@ export type MetalRenderer = {
   /** Pixel ratio is drawing-buffer pixels per CSS pixel; below 1 the browser upscales. */
   resize(cssWidth: number, cssHeight: number, pixelRatio: number): void;
   setShades(shades: Shades): void;
+  /** Fades the field towards `color`: strength 1 is the field as rendered, 0 is flat `color`. */
+  setStrength(strength: number, color: readonly [number, number, number]): void;
   draw(seconds: number, pointer: readonly [number, number]): void;
   dispose(): void;
 };
@@ -111,6 +124,20 @@ export function createMetalRenderer(canvas: HTMLCanvasElement): MetalRenderer | 
   gl.uniform1f(u.uFog, METAL_FIELD.fog);
   gl.uniform1f(u.uEnv, METAL_FIELD.env);
 
+  // The veil: a second program drawing one flat colour over the field with
+  // alpha blending, through the same triangle. Linked after the field so a
+  // failure here leaves the field drawing, unfaded.
+  const veil = linkVeil(gl);
+  const uVeil = veil ? gl.getUniformLocation(veil, 'uVeil') : null;
+  if (veil) {
+    const veilPosition = gl.getAttribLocation(veil, 'position');
+    gl.enableVertexAttribArray(veilPosition);
+    gl.vertexAttribPointer(veilPosition, 2, gl.FLOAT, false, 0, 0);
+  }
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(program);
+  let veilAlpha = 0;
+
   // SwiftShader, llvmpipe and Microsoft's Basic Render Driver: what browsers
   // fall back to with no usable GPU, or with hardware acceleration off. The
   // extension may be missing (some browsers withhold it); then assume a GPU.
@@ -135,10 +162,24 @@ export function createMetalRenderer(canvas: HTMLCanvasElement): MetalRenderer | 
       gl.uniform1f(u.uHorizon, shades.horizon);
       gl.uniform1f(u.uGamma, shades.gamma);
     },
+    setStrength(strength, color) {
+      if (!veil) return;
+      veilAlpha = 1 - Math.min(1, Math.max(0, strength));
+      gl.useProgram(veil);
+      gl.uniform4f(uVeil, color[0], color[1], color[2], veilAlpha);
+      gl.useProgram(program);
+    },
     draw(seconds, pointer) {
       gl.uniform1f(u.uTime, seconds);
       gl.uniform2f(u.uPointer, pointer[0], pointer[1]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (veil && veilAlpha > 0) {
+        gl.useProgram(veil);
+        gl.enable(gl.BLEND);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.disable(gl.BLEND);
+        gl.useProgram(program);
+      }
     },
     // Frees the GPU objects but deliberately keeps the context. A canvas
     // hands back the same context on its next getContext() call, and React's
@@ -147,6 +188,24 @@ export function createMetalRenderer(canvas: HTMLCanvasElement): MetalRenderer | 
     dispose() {
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
+      if (veil) gl.deleteProgram(veil);
     },
   };
+}
+
+function linkVeil(gl: WebGLRenderingContext): WebGLProgram | null {
+  const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+  const fragment = compile(gl, gl.FRAGMENT_SHADER, VEIL_FRAGMENT_SHADER);
+  if (!vertex || !fragment) return null;
+  const program = gl.createProgram();
+  if (!program) return null;
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.linkProgram(program);
+  gl.deleteShader(vertex);
+  gl.deleteShader(fragment);
+  if (gl.getProgramParameter(program, gl.LINK_STATUS)) return program;
+  if (process.env.NODE_ENV !== 'production') console.error(gl.getProgramInfoLog(program));
+  gl.deleteProgram(program);
+  return null;
 }

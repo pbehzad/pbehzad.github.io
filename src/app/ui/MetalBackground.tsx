@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef } from 'react';
 import { createMetalRenderer, type MetalRenderer } from './metalRenderer';
-import { METAL_SHADES, type Shades } from './metalShader';
+import { hexToRgb, METAL_SHADES, type Shades } from './metalShader';
 
 // Development only, and even then hidden until the address carries
 // `?shades`. The condition is a build-time constant, so production bundles
@@ -73,6 +73,22 @@ const STALL_MS = 2000;
 
 // Why the field is or is not moving, in the browser console during
 // development only.
+/**
+ * How strongly the field shows, and the page colour it fades towards, from
+ * the CSS tokens (--metal-opacity in metal.css, --color-bg in ui.css). The
+ * renderer draws the fade into the pixels, so every engine shows the same
+ * field; CSS opacity on the canvas left it to each browser's compositor.
+ */
+function readFade(): { strength: number; color: [number, number, number] } {
+  const styles = getComputedStyle(document.documentElement);
+  const strength = parseFloat(styles.getPropertyValue('--metal-opacity'));
+  const color = styles.getPropertyValue('--color-bg').trim();
+  return {
+    strength: Number.isFinite(strength) ? strength : 1,
+    color: /^#[0-9a-f]{6}$/i.test(color) ? hexToRgb(color) : [0, 0, 0],
+  };
+}
+
 function note(message: string) {
   if (process.env.NODE_ENV === 'development') console.info(`[metal] ${message}`);
 }
@@ -215,6 +231,8 @@ function MetalField() {
         return;
       }
       renderer.setShades(shadesRef.current);
+      const fade = readFade();
+      renderer.setStrength(fade.strength, fade.color);
       resize();
       start();
     };
