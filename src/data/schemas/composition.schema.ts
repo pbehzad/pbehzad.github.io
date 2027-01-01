@@ -5,6 +5,25 @@ const storedFileUrlSchema = z.union([
   z.string().regex(/^\/(?!\/)/, 'Must be an absolute URL or a site-relative path'),
 ]);
 
+const recordingSchema = z.object({
+  id: z.string().min(1),
+  url: z.union([
+    z.url({ protocol: /^https$/ }),
+    z.string().regex(/^\/(?!\/)/, 'Must be an https URL or a site-relative path'),
+  ]),
+  title: z.string().nullable().optional(),
+  performers: z.string().nullable().optional(),
+  location: z.string().nullable().optional(),
+  date: z.string().nullable().optional(),
+  credit: z.string().nullable().optional(),
+  duration_seconds: z.number().positive().nullable().optional(),
+});
+
+const recordingsSchema = z.array(recordingSchema).refine(
+  (recordings) => new Set(recordings.map(({ id }) => id)).size === recordings.length,
+  'Each recording of a work needs its own id',
+);
+
 export const compositionSchema = z.object({
   id: z.string().min(1),
   slug: z.string().min(1),
@@ -16,6 +35,7 @@ export const compositionSchema = z.object({
   program_notes: z.string().nullable().optional(),
   score_url: storedFileUrlSchema.nullable().optional(),
   audio_urls: z.array(storedFileUrlSchema).optional().default([]),
+  recordings: recordingsSchema.optional().default([]),
   video_url: z.string().url().nullable().optional(),
   tags: z.array(z.string()).optional().default([]),
   featured: z.boolean().optional().default(false),

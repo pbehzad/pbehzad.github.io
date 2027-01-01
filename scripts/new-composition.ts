@@ -50,6 +50,7 @@ async function main() {
     program_notes: null,
     score_url: null,
     audio_urls: [],
+    recordings: [],
     video_url: null,
     tags: [],
     featured: false,

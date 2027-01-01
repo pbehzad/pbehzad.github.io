@@ -9,6 +9,22 @@
     "description": null,
     "score_url": "/media/fixture-score.pdf",
     "audio_urls": [],
+    "recordings": [
+      {
+        "id": "fixture-recording-file",
+        "url": "https://fixture.public.blob.vercel-storage.com/fixture-recording.mp3",
+        "title": "Fixture movement",
+        "performers": "Fixture ensemble",
+        "location": "Fixture hall",
+        "date": "2024-01-01",
+        "credit": "Fixture engineer",
+        "duration_seconds": 611
+      },
+      {
+        "id": "fixture-recording-soundcloud",
+        "url": "https://soundcloud.com/fixture/fixture-track"
+      }
+    ],
     "tags": [],
     "featured": false,
     "status": "published",

@@ -87,6 +87,7 @@ export async function addComposition(
     program_notes: (body.program_notes as string) || null,
     score_url: (body.score_url as string) || null,
     audio_urls: (body.audio_urls as string[]) || [],
+    recordings: (body.recordings as Composition['recordings']) || [],
     video_url: (body.video_url as string) || null,
     tags: (body.tags as string[]) || [],
     featured: (body.featured as boolean) || false,

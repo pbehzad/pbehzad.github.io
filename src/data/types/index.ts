@@ -1,4 +1,4 @@
-export type { Composition, CompositionMetadata } from './composition.types';
+export type { Composition, CompositionMetadata, Recording } from './composition.types';
 export type { Text, TextMetadata, TextContent } from './text.types';
 export type { Tool, ToolMetadata } from './tool.types';
 export type { Event } from './event.types';
