@@ -22,7 +22,8 @@
   /* Color */
   --color-bg: #080908;
   --color-fg: #ebe9e2;
-  --color-muted: rgb(235 233 226 / 0.56);
+  /* Raised from 0.56 at the owner's request: small Mono text read too faint. */
+  --color-muted: rgb(235 233 226 / 0.8);
   --color-rule: rgb(235 233 226 / 0.16);
   --color-surface: #0d0e0d;
   --color-focus: #ffffff;
